@@ -1,0 +1,194 @@
+// TheTripi data model. Money is integer paise; departure dates are calendar dates in IST.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String    @id @default(cuid())
+  phone     String    @unique // E.164, e.g. +919876543210
+  name      String?
+  email     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sessions  Session[]
+  bookings  Booking[]
+}
+
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phone      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  ip         String?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([ip, createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+enum PackageStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Package {
+  id            String         @id @default(cuid())
+  slug          String         @unique
+  title         String
+  state         String // e.g. "rajasthan", "himachal-pradesh"
+  destination   String
+  region        String         @default("india")
+  departureCity String
+  nights        Int
+  days          Int
+  basePricePaise Int
+  oldPricePaise Int?
+  categories    String[]
+  badge         String?
+  summary       String
+  highlights    String[]
+  inclusions    String[]
+  exclusions    String[]
+  heroImage     String
+  gallery       String[]
+  status        PackageStatus  @default(DRAFT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  itinerary     ItineraryDay[]
+  departures    Departure[]
+
+  @@index([state, status])
+}
+
+model ItineraryDay {
+  id          String  @id @default(cuid())
+  packageId   String
+  package     Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  day         Int
+  title       String
+  description String
+
+  @@unique([packageId, day])
+}
+
+enum DepartureStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+model Departure {
+  id          String          @id @default(cuid())
+  packageId   String
+  package     Package         @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  startDate   DateTime        @db.Date
+  endDate     DateTime        @db.Date
+  capacity    Int
+  seatsBooked Int             @default(0)
+  seatsHeld   Int             @default(0)
+  pricePaise  Int? // overrides package base price when set
+  status      DepartureStatus @default(OPEN)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  bookings    Booking[]
+
+  @@unique([packageId, startDate])
+  @@index([startDate, status])
+}
+
+enum BookingStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+}
+
+model Booking {
+  id               String        @id @default(cuid())
+  ref              String        @unique
+  userId           String
+  user             User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  departureId      String
+  departure        Departure     @relation(fields: [departureId], references: [id], onDelete: Restrict)
+  travellers       Int
+  unitPricePaise   Int
+  amountPaise      Int
+  currency         String        @default("inr")
+  status           BookingStatus @default(PENDING_PAYMENT)
+  holdExpiresAt    DateTime
+  contactName      String
+  contactEmail     String?
+  travellerDetails Json?
+  notes            String?
+  confirmedAt      DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  payments         Payment[]
+
+  @@index([userId, createdAt])
+  @@index([status, holdExpiresAt])
+}
+
+enum PaymentStatus {
+  CREATED
+  SUCCEEDED
+  FAILED
+  EXPIRED
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  bookingId   String
+  booking     Booking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  provider    String // "stripe" | "mock"
+  providerRef String        @unique // Stripe Checkout Session id, or mock id
+  status      PaymentStatus @default(CREATED)
+  amountPaise Int
+  currency    String
+  checkoutUrl String?
+  raw         Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([bookingId])
+}
+
+// Idempotency for provider webhooks.
+model WebhookEvent {
+  id         String   @id // provider event id
+  provider   String
+  type       String
+  receivedAt DateTime @default(now())
+}
+
+model Enquiry {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  message   String?
+  context   String? // page / package the enquiry came from
+  ip        String?
+  createdAt DateTime @default(now())
+}

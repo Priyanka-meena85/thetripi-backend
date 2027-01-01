@@ -1,0 +1,9 @@
+(process.env as Record<string, string>).NODE_ENV = "test";
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://tripi:tripi_dev_only@127.0.0.1:55434/tripi_test";
+process.env.OTP_PEPPER = "test-pepper-test-pepper-test-pepper-123";
+process.env.ADMIN_API_KEY = "test-admin-key-test-admin-key-test-admin";
+process.env.APP_URL = "http://localhost:4000";
+process.env.FRONTEND_URL = "http://localhost:3000";
+process.env.SMS_PROVIDER = "console";
+process.env.PAYMENT_PROVIDER = "mock";
+process.env.BOOKING_HOLD_MINUTES = "30";
