@@ -1,0 +1,15 @@
+# Local development database only. Production compose lives in deploy/.
+services:
+  db:
+    image: postgres:18
+    container_name: tripi-dev-pg
+    environment:
+      POSTGRES_USER: tripi
+      POSTGRES_PASSWORD: tripi_dev_only
+      POSTGRES_DB: tripi
+    ports:
+      - "127.0.0.1:55434:5432"
+    volumes:
+      - tripi-dev-pg:/var/lib/postgresql
+volumes:
+  tripi-dev-pg:

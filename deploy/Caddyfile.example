@@ -1,0 +1,4 @@
+# Caddy terminates TLS automatically. Replace the domains once the client shares them.
+api.thetripi.example {
+	reverse_proxy 127.0.0.1:4000
+}
